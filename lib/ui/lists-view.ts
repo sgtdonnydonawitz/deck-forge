@@ -303,7 +303,7 @@ function render(
   const tip = tipJarLink();
   if (tip) {
     const footer = h('footer', 'support muted small', 'Find this useful? ');
-    const a = h('a', '', 'Leave a tip');
+    const a = h('a', 'tip', 'Leave a tip');
     a.href = tip;
     a.target = '_blank';
     footer.append(a);

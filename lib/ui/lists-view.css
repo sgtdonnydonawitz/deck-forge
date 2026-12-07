@@ -234,6 +234,22 @@ pre {
 .support a {
   color: var(--accent);
 }
+.support a.tip {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 4px;
+  padding: 7px 16px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.25);
+}
+.support a.tip:hover {
+  background: #166534;
+}
 .card-preview {
   position: fixed;
   z-index: 100;

@@ -16,7 +16,7 @@ export interface SupportLinks {
 
 export const SUPPORT_LINKS: SupportLinks = {
   massEntryAffiliateUrl: '',
-  tipJarUrl: '',
+  tipJarUrl: 'https://ko-fi.com/sgtdonnydona',
 };
 
 export const MASS_ENTRY_URL = 'https://www.tcgplayer.com/massentry';
