@@ -1,16 +1,20 @@
 import { browser } from 'wxt/browser';
 import {
   createCardImages,
+  createCardTypes,
   createStore,
+  getListSort,
   getOpenIn,
   onListsChanged,
+  setListSort,
   setOpenIn,
   storageErrorText,
   type OpenIn,
   type StoreApi,
 } from '../extension/runtime';
 import { SYNC_WARNING_THRESHOLD, type Failure } from '../domain/store';
-import type { ShoppingList, ShoppingState } from '../domain/types';
+import type { Entry, ShoppingList, ShoppingState } from '../domain/types';
+import { arrangeEntries, UNKNOWN_TYPE, type ListSort } from '../domain/sorting';
 import { exportLists } from '../domain/export';
 import { BackupError, createBackup, parseBackup } from '../domain/backup';
 import { cleanName, suggestFreeName } from '../domain/names';
@@ -29,6 +33,9 @@ interface ViewState {
   restoreClash: { id: string; suggestion: string } | null;
   backupClashes: ShoppingList[];
   openIn: OpenIn;
+  sort: ListSort;
+  /** Type lines of Cards, for sorting by type; null where the lookup failed. */
+  types: Map<string, string | null>;
   /** This view's window, for opening or closing the side panel there. */
   windowId: number | undefined;
   /** True when shown in an ordinary tab (Backup opened from the popup). */
@@ -51,6 +58,8 @@ export async function mountListsView(root: HTMLElement, surface: Surface) {
     restoreClash: null,
     backupClashes: [],
     openIn: await getOpenIn(),
+    sort: await getListSort(),
+    types: new Map(),
     // Looked up now: the side panel may only be opened straight from a click.
     windowId: (await browser.windows.getCurrent()).id,
     inTab: (await browser.tabs.getCurrent()) !== undefined,
@@ -62,10 +71,33 @@ export async function mountListsView(root: HTMLElement, surface: Surface) {
   const refresh = async () => {
     const mine = ++latest;
     const s = await store.state();
+    const missing = unknownTypes(s, view);
+    // Type lines saved on this computer are read before drawing, so the list doesn't jump into place.
+    if (missing.length) {
+      for (const [id, t] of await cardTypes.cached(missing).catch(() => new Map<string, string>())) view.types.set(id, t);
+    }
     if (mine !== latest) return;
     const kept = snapshot(root);
     render(root, surface, s, view, store, refresh);
     restore(root, kept);
+    // The rest come from Scryfall; the list is drawn again when they arrive.
+    const still = missing.filter((id) => !view.types.has(id));
+    if (still.length) void lookUpTypes(still);
+  };
+  // One lookup at a time: the refresh after it picks up any Cards added meanwhile.
+  let lookingUp = false;
+  const lookUpTypes = async (ids: string[]) => {
+    if (lookingUp) return;
+    lookingUp = true;
+    try {
+      const found = await cardTypes.get(ids);
+      for (const id of ids) view.types.set(id, found.get(id) ?? '');
+    } catch {
+      for (const id of ids) view.types.set(id, null);
+    } finally {
+      lookingUp = false;
+    }
+    await refresh();
   };
   onListsChanged(() => void refresh());
 
@@ -80,6 +112,13 @@ export async function mountListsView(root: HTMLElement, surface: Surface) {
     else void closeSidePanel(view.windowId);
   });
   await refresh();
+}
+
+/** Cards on the Active list whose type line is needed, to sort by type, but not known yet. */
+function unknownTypes(s: ShoppingState, view: ViewState): string[] {
+  if (view.sort !== 'type') return [];
+  const list = s.live.find((l) => l.id === s.activeId);
+  return (list?.entries ?? []).map((e) => e.oracleId).filter((id) => !view.types.has(id));
 }
 
 /** Close the side panel this page is showing in. */
@@ -130,6 +169,10 @@ function snapshot(root: HTMLElement): Kept {
       focus = { key: input.dataset.key!, start, end };
     }
   }
+  // A menu keeps focus too; its value comes from the view, so it isn't kept.
+  if (active instanceof HTMLSelectElement && active.dataset.key && root.contains(active)) {
+    focus = { key: active.dataset.key, start: null, end: null };
+  }
   return { open, values, focus };
 }
 
@@ -157,6 +200,9 @@ function restore(root: HTMLElement, kept: Kept) {
         // number inputs have no selection
       }
     }
+  }
+  for (const select of root.querySelectorAll<HTMLSelectElement>('select[data-key]')) {
+    if (kept.focus?.key === select.dataset.key) select.focus();
   }
 }
 
@@ -186,7 +232,13 @@ function render(
 
   // --- header
   const header = h('header', 'bar');
-  header.append(h('h1', '', 'Shopping Lists'));
+  const title = h('h1', 'brand');
+  const logo = h('img', '');
+  logo.src = '/icon/32.png';
+  logo.alt = '';
+  logo.width = logo.height = 20;
+  title.append(logo, 'Shopping Lists');
+  header.append(title);
   if (surface === 'popup') {
     const toPanel = button('Open in side panel', 'link', () => {
       if (view.windowId === undefined) return;
@@ -217,25 +269,36 @@ function render(
   }
   if (view.notice) {
     const b = banner(view.notice.text, view.notice.kind === 'error' ? 'error' : 'info');
+    b.classList.add('notice');
     b.append(button('Dismiss', 'link', async () => ((view.notice = null), refresh())));
     parts.push(b);
   }
 
   // --- list switcher
   const switcher = h('section', 'switcher');
+  const newList =
+    s.readOnly || view.creating
+      ? null
+      : button('New list', s.live.length ? 'secondary' : 'primary', async () => ((view.creating = true), refresh()));
   if (s.live.length) {
-    const label = h('label', 'muted', 'Adding to');
+    const field = h('div', 'field');
+    const label = h('label', 'muted small', 'Adding to');
     const select = document.createElement('select');
+    select.id = label.htmlFor = 'active-list';
     select.disabled = s.readOnly;
     for (const l of s.live) {
       const opt = new Option(`${l.name} (${count(l)})`, l.id, false, l.id === s.activeId);
       select.append(opt);
     }
     select.addEventListener('change', () => act(() => store.setActive(select.value), 'switch lists'));
-    label.append(select);
-    switcher.append(label);
+    const pick = h('div', 'pick');
+    pick.append(select);
+    if (newList) pick.append(newList);
+    field.append(label, pick);
+    switcher.append(field);
   } else {
     switcher.append(h('p', 'muted', 'No lists yet. Click + on any card in Scryfall’s results, or create a list.'));
+    if (newList) switcher.append(newList);
   }
   if (!s.readOnly) {
     if (view.creating) {
@@ -254,8 +317,6 @@ function render(
       }, async () => ((view.creating = false), (view.createSuggestion = null), refresh()));
       form.querySelector('input')!.placeholder = 'List name, e.g. golgari deck';
       switcher.append(form);
-    } else {
-      switcher.append(button('New list', 'secondary', async () => ((view.creating = true), refresh())));
     }
   }
   parts.push(switcher);
@@ -272,7 +333,7 @@ function render(
   // --- Backup and settings
   parts.push(surface === 'popup' ? renderBackupLink() : renderBackup(s, view, store, refresh));
   const settings = section('settings');
-  settings.append(h('summary', '', 'Settings'));
+  settings.append(summary('Settings'));
   const p = h('p', 'muted', 'The toolbar icon opens:');
   settings.append(p);
   for (const [value, text] of [
@@ -294,7 +355,7 @@ function render(
       // Saving the setting closes the view that is no longer chosen (see mountListsView).
       void setOpenIn(value);
     });
-    lab.append(radio, ` ${text}`);
+    lab.append(radio, text);
     settings.append(lab);
   }
   parts.push(settings);
@@ -335,7 +396,7 @@ function renderActive(
     );
   } else {
     title.append(h('h2', '', list.name));
-    if (!s.readOnly) {
+    if (!s.readOnly && view.confirmDelete !== list.id) {
       const tools = h('div', 'tools');
       tools.append(
         button('Rename', 'link', async () => ((view.renaming = list.id), refresh())),
@@ -349,63 +410,118 @@ function renderActive(
           } else fail(r, 'archive the list');
           await refresh();
         }),
-        deleteButton(list, view, store, fail, refresh),
+        deleteButton(list, view, refresh),
       );
       title.append(tools);
     }
   }
   sec.append(title);
+  if (!s.readOnly && view.confirmDelete === list.id) sec.append(deleteConfirm(list, view, store, fail, refresh));
 
   if (list.entries.length === 0) {
     sec.append(h('p', 'muted', 'Empty. Hover a card in Scryfall’s results and click +.'));
     return sec;
   }
+  if (list.entries.length > 1) sec.append(sortMenu(view, refresh));
   const table = h('table', 'entries');
-  for (const e of list.entries) {
-    const tr = h('tr', '');
-    const qty = document.createElement('input');
-    qty.type = 'number';
-    qty.min = '0';
-    qty.defaultValue = String(e.quantity);
-    qty.disabled = s.readOnly;
-    qty.className = 'qty';
-    qty.dataset.key = `qty:${list.id}:${e.oracleId}`;
-    qty.addEventListener('change', () => {
-      const n = Number(qty.value);
-      // An emptied box, a fraction or anything else odd is a half-finished edit: put the quantity back.
-      // Removing takes an explicit 0 or the × button.
-      if (qty.value.trim() === '' || !Number.isInteger(n) || n < 0) {
-        qty.value = String(e.quantity);
-        return;
+  // Cards not known yet are being looked up (see lookUpTypes); null ones failed.
+  const lookingUp = list.entries.some((e) => !view.types.has(e.oracleId));
+  for (const group of arrangeEntries(list.entries, view.sort, (id) => view.types.get(id) ?? undefined)) {
+    if (group.heading) {
+      const tr = h('tr', 'group');
+      const th = h('th', '', group.heading === UNKNOWN_TYPE && lookingUp ? 'Looking up types…' : group.heading);
+      th.colSpan = 3;
+      th.scope = 'colgroup';
+      th.append(h('span', 'count', String(count(group))));
+      if (group.heading === UNKNOWN_TYPE && !lookingUp) {
+        th.append(button('Try again', 'link', async () => (forgetFailedTypes(view), refresh())));
       }
-      void act(() => store.setQuantity(list.id, e.oracleId, n), 'change the quantity');
-    });
-    const name = h('td', 'name');
-    const link = document.createElement('a');
-    link.href = `https://scryfall.com/search?q=${encodeURIComponent(`oracleid:${e.oracleId}`)}`;
-    link.target = '_blank';
-    link.textContent = e.name;
-    name.append(link);
-    attachPreview(link, e.oracleId, e.name);
-    const qtyCell = h('td', 'q');
-    qtyCell.append(qty);
-    const rm = h('td', 'rm');
-    if (!s.readOnly) {
-      const x = button('×', 'icon', () => act(() => store.removeEntry(list.id, e.oracleId), 'remove the card'));
-      x.title = `Remove ${e.name}`;
-      rm.append(x);
+      tr.append(th);
+      table.append(tr);
     }
-    tr.append(qtyCell, name, rm);
-    table.append(tr);
+    for (const e of group.entries) table.append(entryRow(list, e, s, store, act));
   }
-  sec.append(table, h('p', 'muted small', `${count(list)} cards`));
+  sec.append(table, h('p', 'list-foot muted small', cardCount(count(list))));
   return sec;
+}
+
+const SORTS: [ListSort, string][] = [
+  ['type', 'Type'],
+  ['name', 'Name'],
+  ['added', 'Order added'],
+];
+
+function sortMenu(view: ViewState, refresh: () => Promise<void>) {
+  const bar = h('div', 'sort-bar');
+  const label = h('label', 'muted small', 'Sort by');
+  const select = document.createElement('select');
+  select.id = label.htmlFor = 'sort';
+  select.dataset.key = 'sort';
+  for (const [value, text] of SORTS) select.append(new Option(text, value, false, value === view.sort));
+  select.addEventListener('change', () => {
+    view.sort = select.value as ListSort;
+    forgetFailedTypes(view);
+    void setListSort(view.sort);
+    void refresh();
+  });
+  bar.append(label, select);
+  return bar;
+}
+
+/** So Cards whose type lookup failed are looked up again. */
+function forgetFailedTypes(view: ViewState) {
+  for (const [id, t] of view.types) if (t === null) view.types.delete(id);
+}
+
+function entryRow(
+  list: ShoppingList,
+  e: Entry,
+  s: ShoppingState,
+  store: StoreApi,
+  act: (op: () => Promise<{ ok: boolean }>, what?: string) => Promise<void>,
+) {
+  const tr = h('tr', '');
+  const qty = document.createElement('input');
+  qty.type = 'number';
+  qty.min = '0';
+  qty.defaultValue = String(e.quantity);
+  qty.disabled = s.readOnly;
+  qty.className = 'qty';
+  qty.dataset.key = `qty:${list.id}:${e.oracleId}`;
+  qty.addEventListener('change', () => {
+    const n = Number(qty.value);
+    // An emptied box, a fraction or anything else odd is a half-finished edit: put the quantity back.
+    // Removing takes an explicit 0 or the × button.
+    if (qty.value.trim() === '' || !Number.isInteger(n) || n < 0) {
+      qty.value = String(e.quantity);
+      return;
+    }
+    void act(() => store.setQuantity(list.id, e.oracleId, n), 'change the quantity');
+  });
+  const name = h('td', 'name');
+  const link = document.createElement('a');
+  link.href = `https://scryfall.com/search?q=${encodeURIComponent(`oracleid:${e.oracleId}`)}`;
+  link.target = '_blank';
+  link.textContent = e.name;
+  name.append(link);
+  attachPreview(link, e.oracleId, e.name);
+  const qtyCell = h('td', 'q');
+  qtyCell.append(qty);
+  const rm = h('td', 'rm');
+  if (!s.readOnly) {
+    const x = button('×', 'icon', () => act(() => store.removeEntry(list.id, e.oracleId), 'remove the card'));
+    x.title = `Remove ${e.name}`;
+    rm.append(x);
+  }
+  tr.append(qtyCell, name, rm);
+  return tr;
 }
 
 function renderExport(s: ShoppingState, view: ViewState, refresh: () => Promise<void>) {
   const sec = section('export');
-  sec.append(h('summary', '', 'Export'));
+  sec.append(summary('Export'));
   const ids = view.exportIds ?? new Set(s.activeId ? [s.activeId] : []);
+  const checks = h('div', 'checks');
   for (const l of s.live) {
     const lab = h('label', 'check');
     const box = document.createElement('input');
@@ -418,35 +534,41 @@ function renderExport(s: ShoppingState, view: ViewState, refresh: () => Promise<
       view.exportIds = next;
       void refresh();
     });
-    lab.append(box, ` ${l.name} (${count(l)})`);
-    sec.append(lab);
+    lab.append(box, h('span', '', l.name), h('span', 'count', String(count(l))));
+    checks.append(lab);
   }
+  sec.append(checks);
   const chosen = s.live.filter((l) => ids.has(l.id));
   const text = exportLists(chosen);
   const area = document.createElement('textarea');
+  area.className = 'export-text';
   area.readOnly = true;
   area.rows = Math.min(12, Math.max(3, text.split('\n').length));
   area.value = text;
   sec.append(area);
   const row = h('div', 'row');
-  row.append(
-    button('Copy', 'primary', async () => {
-      try {
-        await navigator.clipboard.writeText(text);
-        view.notice = { kind: 'info', text: 'Copied. Paste it into TCGplayer Mass Entry.' };
-      } catch {
-        area.select();
-        view.notice = { kind: 'error', text: 'Couldn’t copy automatically. The list is selected: press Ctrl+C (⌘C on a Mac).' };
-      }
+  const copy = button('Copy', 'primary copy', async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      // Said on the button itself: a banner at the top may be scrolled out of sight.
+      copy.textContent = 'Copied ✓';
+      setTimeout(() => (copy.textContent = 'Copy'), 2_000);
+    } catch {
+      view.notice = { kind: 'error', text: 'Couldn’t copy automatically. The list is selected: press Ctrl+C (⌘C on a Mac).' };
       await refresh();
-    }),
-  );
+      // Selected after redrawing, which replaces the text box.
+      const fresh = document.querySelector<HTMLTextAreaElement>('textarea.export-text');
+      fresh?.focus();
+      fresh?.select();
+    }
+  });
+  row.append(copy);
   const massEntry = massEntryLink();
   const tcg = document.createElement('a');
   tcg.href = massEntry.href;
   tcg.target = '_blank';
-  tcg.textContent = 'Open TCGplayer Mass Entry';
-  tcg.className = 'small';
+  tcg.textContent = 'Open TCGplayer Mass Entry ↗';
+  tcg.className = 'ext';
   row.append(tcg);
   sec.append(row);
   // The Chrome Web Store requires affiliate links to be disclosed where they appear.
@@ -465,14 +587,16 @@ function renderArchived(
 ) {
   const sec = section('archived');
   if (view.restoreClash !== null || s.archived.some((l) => l.id === view.confirmDelete)) force(sec);
-  sec.append(h('summary', '', `Archived (${s.archived.length}) · on this computer only`));
+  sec.append(summary('Archived', s.archived.length, 'on this computer only'));
   for (const l of s.archived) {
     const item = section(`archived:${l.id}`, 'archived');
     const when = l.archivedAt ? new Date(l.archivedAt).toLocaleDateString() : '';
-    item.append(h('summary', '', `${l.name} · ${count(l)} cards · ${when}`));
-    item.append(h('pre', 'small', exportLists([l]) || '(empty)'));
+    const head = h('summary', '');
+    head.append(h('span', '', l.name), h('span', 'meta muted small', [cardCount(count(l)), when].filter(Boolean).join(' · ')));
+    item.append(head);
+    item.append(h('pre', '', exportLists([l]) || '(empty)'));
     if (!s.readOnly) {
-      const row = h('div', 'row');
+      const row = h('div', 'actions');
       if (view.restoreClash?.id === l.id) {
         row.append(
           h('span', 'small', 'A Live list already has this name. Restore as:'),
@@ -485,6 +609,10 @@ function renderArchived(
           }, async () => ((view.restoreClash = null), refresh())),
         );
         force(item);
+        item.append(row);
+      } else if (view.confirmDelete === l.id) {
+        item.append(deleteConfirm(l, view, store, fail, refresh));
+        force(item);
       } else {
         row.append(
           button('Restore', 'secondary', async () => {
@@ -493,11 +621,10 @@ function renderArchived(
             else if (!r.ok) fail(r, 'restore the list');
             await refresh();
           }),
-          deleteButton(l, view, store, fail, refresh),
+          deleteButton(l, view, refresh),
         );
+        item.append(row);
       }
-      if (view.confirmDelete === l.id) force(item);
-      item.append(row);
     }
     sec.append(item);
   }
@@ -510,14 +637,16 @@ function renderArchived(
  */
 function renderBackupLink() {
   const sec = section('backup');
-  sec.append(h('summary', '', 'Backup'));
+  sec.append(summary('Backup'));
   sec.append(h('p', 'muted small', 'A Backup file holds every list, including archived lists on this computer.'));
-  sec.append(
+  const row = h('div', 'actions');
+  row.append(
     button('Open Backup in a tab', 'secondary', async () => {
       await browser.tabs.create({ url: browser.runtime.getURL('/sidepanel.html#backup') });
       window.close();
     }),
   );
+  sec.append(row);
   return sec;
 }
 
@@ -525,9 +654,9 @@ function renderBackup(s: ShoppingState, view: ViewState, store: StoreApi, refres
   const sec = section('backup');
   if (view.backupClashes.length > 0) force(sec);
   else if (location.hash === '#backup') sec.open = true; // opened from the popup
-  sec.append(h('summary', '', 'Backup'));
+  sec.append(summary('Backup'));
   sec.append(h('p', 'muted small', 'A Backup file holds every list, including archived lists on this computer.'));
-  const row = h('div', 'row');
+  const row = h('div', 'actions');
   row.append(
     button('Save Backup', 'secondary', async () => {
       const blob = new Blob([createBackup(s.live, s.archived)], { type: 'application/json' });
@@ -599,28 +728,30 @@ function renderBackup(s: ShoppingState, view: ViewState, store: StoreApi, refres
   return sec;
 }
 
-function deleteButton(
+/** Asks to confirm, in place of the list's other actions (see deleteConfirm). */
+function deleteButton(list: ShoppingList, view: ViewState, refresh: () => Promise<void>) {
+  return button('Delete', 'link danger-text', async () => ((view.confirmDelete = list.id), refresh()));
+}
+
+function deleteConfirm(
   list: ShoppingList,
   view: ViewState,
   store: StoreApi,
   fail: (r: Failure, what: string) => void,
   refresh: () => Promise<void>,
 ) {
-  if (view.confirmDelete === list.id) {
-    const wrap = h('span', 'confirm');
-    wrap.append(
-      h('span', 'small', `Delete “${list.name}” permanently?`),
-      button('Delete', 'danger', async () => {
-        const r = await store.deleteList(list.id);
-        if (!r.ok) fail(r, 'delete the list');
-        view.confirmDelete = null;
-        await refresh();
-      }),
-      button('Cancel', 'link', async () => ((view.confirmDelete = null), refresh())),
-    );
-    return wrap;
-  }
-  return button('Delete', 'link danger-text', async () => ((view.confirmDelete = list.id), refresh()));
+  const wrap = h('div', 'confirm');
+  wrap.append(
+    h('span', 'msg', `Delete “${list.name}” permanently? This can’t be undone.`),
+    button('Delete', 'danger', async () => {
+      const r = await store.deleteList(list.id);
+      if (!r.ok) fail(r, 'delete the list');
+      view.confirmDelete = null;
+      await refresh();
+    }),
+    button('Cancel', 'secondary', async () => ((view.confirmDelete = null), refresh())),
+  );
+  return wrap;
 }
 
 function failureText(r: Failure, what: string): string {
@@ -645,6 +776,7 @@ function failureText(r: Failure, what: string): string {
 // ---------------------------------------------------------------- card preview
 
 const images = createCardImages();
+const cardTypes = createCardTypes();
 let preview: HTMLElement | null = null;
 let previewFor: HTMLElement | null = null;
 /** Latest pointer position over a card name. */
@@ -708,7 +840,8 @@ function placePreview() {
 
 // ---------------------------------------------------------------- helpers
 
-const count = (l: ShoppingList) => l.entries.reduce((n, e) => n + e.quantity, 0);
+const count = (l: { entries: Entry[] }) => l.entries.reduce((n, e) => n + e.quantity, 0);
+const cardCount = (n: number) => `${n} card${n === 1 ? '' : 's'}`;
 
 function h<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) {
   const node = document.createElement(tag);
@@ -733,6 +866,14 @@ function section(key: string, cls = 'section') {
   const d = h('details', cls);
   d.dataset.key = key;
   return d;
+}
+
+/** A section's heading, with an optional count and a quieter note. */
+function summary(text: string, n?: number, note?: string) {
+  const s = h('summary', '', text);
+  if (n !== undefined) s.append(h('span', 'count', String(n)));
+  if (note) s.append(h('span', 'note muted small', note));
+  return s;
 }
 
 /** Open a section whatever the user last did with it, to show something they must answer. */

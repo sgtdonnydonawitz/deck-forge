@@ -1,11 +1,13 @@
 import type { KeyValueArea } from './area';
 import { CACHE_MAX_AGE_MS } from '../scryfall/card-resolver';
 import { IMAGE_CACHE_MAX_AGE_MS } from '../scryfall/card-images';
+import { TYPE_CACHE_MAX_AGE_MS } from '../scryfall/card-types';
 
 /** Cache key prefixes and how long their entries stay useful. */
 const CACHES: [prefix: string, maxAgeMs: number][] = [
   ['card:', CACHE_MAX_AGE_MS],
   ['img:', IMAGE_CACHE_MAX_AGE_MS],
+  ['type:', TYPE_CACHE_MAX_AGE_MS],
 ];
 
 /**

@@ -11,32 +11,65 @@
   right: 6px;
   z-index: 5;
   display: flex;
-  gap: 3px;
+  gap: 4px;
   align-items: center;
   font: 600 12px/1 system-ui, sans-serif;
+}
+
+/* Every pill in the row is the same height. */
+.ssa-add,
+.ssa-minus,
+.ssa-more,
+.ssa-marker,
+.ssa-also,
+.ssa-digital {
+  box-sizing: border-box;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
 }
 
 .ssa-add,
 .ssa-minus,
 .ssa-more {
+  margin: 0;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
-  background: rgba(17, 24, 39, 0.85);
+  background: rgba(17, 24, 39, 0.88);
   color: #fff;
+  font: inherit;
   cursor: pointer;
-  height: 26px;
   opacity: 0;
-  transition: opacity 0.12s;
+  transition:
+    opacity 0.12s,
+    background-color 0.12s;
 }
 .ssa-add,
 .ssa-minus {
   width: 26px;
   font-size: 18px;
-  line-height: 1;
+}
+/* + and ▾ make one split button. */
+.ssa-add {
+  width: 28px;
+  padding-left: 2px;
+  border-radius: 999px 0 0 999px;
 }
 .ssa-more {
-  width: 20px;
-  font-size: 11px;
+  width: 22px;
+  padding-right: 2px;
+  margin-left: -4px;
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 0 999px 999px 0;
+  font-size: 10px;
+}
+.ssa-add:focus-visible,
+.ssa-minus:focus-visible,
+.ssa-more:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
 }
 .ssa-tile:hover .ssa-add,
 .ssa-tile:hover .ssa-minus,
@@ -62,16 +95,14 @@
 .ssa-marker {
   background: #15803d;
   color: #fff;
-  border-radius: 999px;
-  padding: 6px 8px;
+  padding: 0 9px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 
 .ssa-also,
 .ssa-digital {
   position: relative;
-  border-radius: 999px;
-  padding: 6px 8px;
+  padding: 0 9px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
 .ssa-also {
@@ -178,19 +209,25 @@
   color: #6b7280;
 }
 
-/* "Try as a search instead" bar on results pages */
+/* "Try as a search instead" bar, under the result count. It sits inside Scryfall's
+   .search-info band and takes the same column as the count, in Scryfall's font. */
 .ssa-suggest {
-  margin: 8px 0;
-  padding: 10px 14px;
+  box-sizing: border-box;
+  max-width: 1000px;
+  margin: 8px auto 0;
+  padding: 8px 12px;
   border-radius: 6px;
   background: #ecfdf5;
   color: #14532d;
   border: 1px solid #a7f3d0;
-  font: 400 14px/1.4 system-ui, sans-serif;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.45;
 }
 .ssa-suggest a {
-  font: 600 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  font: 600 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
   color: #15803d;
+  overflow-wrap: anywhere;
 }
 .ssa-suggest-note {
   color: #4b5563;

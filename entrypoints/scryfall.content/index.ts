@@ -287,5 +287,5 @@ async function startSyntaxSuggestion() {
   if (c.textQuery) {
     bar.append(el('span', 'ssa-suggest-note', ` (finds “${c.kept.join(' ')}” in rules text) · or names only: `), linkTo(c.query));
   }
-  info.after(bar);
+  info.append(bar);
 }

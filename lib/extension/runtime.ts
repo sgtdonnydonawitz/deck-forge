@@ -5,6 +5,8 @@ import { MUTATIONS, ShoppingStore, type Failure, type Mutation } from '../domain
 import { ScryfallApi } from '../scryfall/api';
 import { CardResolver, storageCardCache } from '../scryfall/card-resolver';
 import { CardImages, storageImageCache } from '../scryfall/card-images';
+import { CardTypes, storageTypeCache } from '../scryfall/card-types';
+import { LIST_SORTS, type ListSort } from '../domain/sorting';
 import { pruneExpired } from '../storage/prune';
 
 /** The store backed by the real chrome.storage areas. Only the background uses it directly. */
@@ -91,6 +93,10 @@ export function createCardImages(): CardImages {
   return new CardImages(scryfallApi, storageImageCache(browser.storage.local));
 }
 
+export function createCardTypes(): CardTypes {
+  return new CardTypes(scryfallApi, storageTypeCache(browser.storage.local));
+}
+
 /** Call `listener` whenever any Shopping List data changes (on this or another computer). */
 export function onListsChanged(listener: () => void): void {
   browser.storage.onChanged.addListener((changes, area) => {
@@ -108,6 +114,19 @@ export async function getOpenIn(): Promise<OpenIn> {
 
 export async function setOpenIn(openIn: OpenIn): Promise<void> {
   await browser.storage.local.set({ [SETTINGS_KEY]: { openIn } });
+}
+
+/** Kept apart from the settings, whose changes can close the view (see mountListsView). */
+const SORT_KEY = 'listSort';
+
+/** How the lists view orders Entries, on this computer: by type until the user picks another. */
+export async function getListSort(): Promise<ListSort> {
+  const v = (await browser.storage.local.get(SORT_KEY))[SORT_KEY];
+  return LIST_SORTS.includes(v as ListSort) ? (v as ListSort) : 'type';
+}
+
+export async function setListSort(sort: ListSort): Promise<void> {
+  await browser.storage.local.set({ [SORT_KEY]: sort });
 }
 
 /** Messages from the Scryfall page script to the background. */
