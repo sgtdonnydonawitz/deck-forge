@@ -1,0 +1,213 @@
+/* Everything is prefixed ssa- so nothing collides with Scryfall's own styles. */
+
+.ssa-tile {
+  position: relative;
+}
+
+/* Top-right corner: never covers card text or the artist credit at the bottom. */
+.ssa-controls {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 5;
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  font: 600 12px/1 system-ui, sans-serif;
+}
+
+.ssa-add,
+.ssa-minus,
+.ssa-more {
+  border: 0;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.85);
+  color: #fff;
+  cursor: pointer;
+  height: 26px;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.ssa-add,
+.ssa-minus {
+  width: 26px;
+  font-size: 18px;
+  line-height: 1;
+}
+.ssa-more {
+  width: 20px;
+  font-size: 11px;
+}
+.ssa-tile:hover .ssa-add,
+.ssa-tile:hover .ssa-minus,
+.ssa-tile:hover .ssa-more,
+.ssa-add:focus-visible,
+.ssa-minus:focus-visible,
+.ssa-more:focus-visible {
+  opacity: 1;
+}
+.ssa-add:hover,
+.ssa-more:hover {
+  background: #15803d;
+}
+.ssa-minus:hover {
+  background: #b91c1c;
+}
+.ssa-add:disabled,
+.ssa-minus:disabled,
+.ssa-more:disabled {
+  display: none;
+}
+
+.ssa-marker {
+  background: #15803d;
+  color: #fff;
+  border-radius: 999px;
+  padding: 6px 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+
+.ssa-also,
+.ssa-digital {
+  position: relative;
+  border-radius: 999px;
+  padding: 6px 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.ssa-also {
+  background: rgba(255, 255, 255, 0.9);
+  color: #374151;
+  opacity: 0;
+}
+.ssa-tile:hover .ssa-also {
+  opacity: 1;
+}
+.ssa-digital {
+  background: rgba(17, 24, 39, 0.85);
+  color: #fcd34d;
+  opacity: 0;
+}
+.ssa-tile:hover .ssa-digital {
+  opacity: 1;
+}
+
+.ssa-tip {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 200px;
+  background: #111827;
+  color: #f9fafb;
+  font-weight: 400;
+  line-height: 1.35;
+  padding: 8px 10px;
+  border-radius: 6px;
+  white-space: normal;
+}
+.ssa-also:hover .ssa-tip,
+.ssa-digital:hover .ssa-tip {
+  display: block;
+}
+
+.ssa-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  background: #fff;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  padding: 4px;
+  min-width: 180px;
+}
+.ssa-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 7px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+  font: 500 13px/1.2 system-ui, sans-serif;
+  color: #111827;
+}
+.ssa-menu-item:hover {
+  background: #f3f4f6;
+}
+.ssa-menu-empty {
+  padding: 7px 9px;
+  font: 400 12px/1.3 system-ui, sans-serif;
+  color: #6b7280;
+}
+
+/* Syntax Hints overlay */
+.ssa-hints {
+  position: absolute;
+  z-index: 10000;
+  background: #fff;
+  color: #111827;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  font: 400 13px/1.3 system-ui, sans-serif;
+  max-width: 520px;
+  overflow: hidden;
+}
+.ssa-hint {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+.ssa-hint code {
+  font: 600 13px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+.ssa-hint span {
+  color: #4b5563;
+}
+.ssa-hint-selected {
+  background: #eef2ff;
+}
+.ssa-hint-foot {
+  border-top: 1px solid #e5e7eb;
+  padding: 4px 10px;
+  font-size: 11px;
+  color: #6b7280;
+}
+
+/* "Try as a search instead" bar on results pages */
+.ssa-suggest {
+  margin: 8px 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #ecfdf5;
+  color: #14532d;
+  border: 1px solid #a7f3d0;
+  font: 400 14px/1.4 system-ui, sans-serif;
+}
+.ssa-suggest a {
+  font: 600 14px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #15803d;
+}
+.ssa-suggest-note {
+  color: #4b5563;
+}
+
+/* Why a change to a list failed; shown on the card for a few seconds. */
+.ssa-error {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 220px;
+  background: #991b1b;
+  color: #fff;
+  font-weight: 400;
+  line-height: 1.35;
+  padding: 8px 10px;
+  border-radius: 6px;
+  white-space: normal;
+  z-index: 3;
+}

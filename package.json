@@ -1,0 +1,24 @@
+{
+  "name": "deck-forge",
+  "description": "Syntax hints and Shopping Lists for Scryfall",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "zip": "wxt zip",
+    "zip:store": "wxt zip && sh scripts/store-zip.sh",
+    "compile": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "postinstall": "wxt prepare"
+  },
+  "devDependencies": {
+    "happy-dom": "^21.0.4",
+    "typescript": "~5.9",
+    "vitest": "^5.1.2",
+    "wxt": "^0.21.5"
+  }
+}

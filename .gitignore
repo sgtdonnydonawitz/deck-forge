@@ -1,0 +1,12 @@
+node_modules/
+.output/
+dist/
+.wxt/
+.keys/
+*.pem
+.DS_Store
+
+# Store credentials written by `wxt submit --init`.
+.env.submit
+# Personal Claude Code settings.
+.claude/settings.local.json
