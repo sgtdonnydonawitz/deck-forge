@@ -49,9 +49,9 @@ Leave out the AFFILIATE LINK paragraph if `massEntryAffiliateUrl` in [lib/ui/sup
 | Permission | Justification |
 |---|---|
 | `storage` | Saves the user's shopping lists and settings. Live lists use synced storage so they follow the user between computers. |
-| `unlimitedStorage` | Archived lists and cached card names and images are kept in local storage on the computer. Removing the usual local storage limit means archiving a list or caching a card can't fail because local storage is full. |
+| `unlimitedStorage` | Archived lists and cached card names, types and images are kept in local storage on the computer. Removing the usual local storage limit means archiving a list or caching a card can't fail because local storage is full. |
 | `sidePanel` | Shows the shopping lists in a side panel that stays open while the user searches Scryfall. |
-| Host permission `https://api.scryfall.com/*` | Looks up card names, whether a card exists in paper, card images, and Scryfall's public lists of sets and keywords for the Syntax Hints. |
+| Host permission `https://api.scryfall.com/*` | Looks up card names, card types for sorting lists by type, whether a card exists in paper, card images, and Scryfall's public lists of sets and keywords for the Syntax Hints. |
 | Content script on `https://scryfall.com/*` | Adds the Syntax Hints to Scryfall's search box and the add-to-list buttons to Scryfall's search results. It runs on no other site. |
 
 **Remote code:** No, I am not using remote code.
