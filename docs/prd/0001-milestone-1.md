@@ -138,7 +138,7 @@ The plain-English Drafted Query helper is milestone 2 and is not part of this PR
 - TypeScript, built with the WXT extension framework (entry points: content scripts on scryfall.com, popup, side panel, background service worker).
 - Distributed unpacked. The manifest carries a fixed public key so the extension ID is identical on every install; that key is committed, the private key never is.
 - A GitHub Action runs the automated tests and, on a version tag, builds a ready-to-load ZIP attached to a GitHub Release.
-- MIT licence. README covers install steps and the non-affiliation disclaimer.
+- All rights reserved (planned as MIT; changed before the repository went public). README covers install steps and the non-affiliation disclaimer.
 - No AI or paid APIs anywhere in milestone 1.
 
 **Modules** (deep modules behind small interfaces; UI is a thin layer on top)

@@ -58,7 +58,7 @@ Leave out the AFFILIATE LINK paragraph if `massEntryAffiliateUrl` in [lib/ui/sup
 
 **Data usage:** tick none of the categories. The extension sends Scryfall card identifiers to Scryfall's own API to look up names and images, and nothing to the developer or anyone else. The user's searches are read only to offer suggestions, inside the browser. Certify all three statements: data is not sold to third parties, is not used for purposes unrelated to the single purpose, and is not used for creditworthiness or lending.
 
-**Privacy policy URL:** a public copy of [PRIVACY.md](../PRIVACY.md). The repository is private, so publish the policy somewhere anyone can read it, such as a public GitHub Gist (`gh gist create --public PRIVACY.md`), and keep that copy in step with this file.
+**Privacy policy URL:** https://github.com/sgtdonnydonawitz/deck-forge/blob/main/PRIVACY.md
 
 ## Account tab
 

@@ -93,8 +93,8 @@ Until `CHROME_EXTENSION_ID` is set, CI skips the store and only makes the GitHub
    jq -r .private_key key.json | gh secret set CHROME_SERVICE_ACCOUNT_PRIVATE_KEY
    ```
 
-   These are repository variables and a repository secret, which work in a private repository on any GitHub plan. (Environment secrets need a paid plan in a private repository.)
+   The key is safe in a public repository: GitHub never passes secrets to workflows run for pull requests from forks.
 
 ## License
 
-[MIT](LICENSE)
+Copyright © 2026 sgtdonnydonawitz. All rights reserved: the source is public to read, not to reuse. See [LICENSE](LICENSE).
