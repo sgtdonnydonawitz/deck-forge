@@ -1,8 +1,17 @@
 # Privacy Policy
 
-_Deck Forge · last updated December 7, 2026_
+_Deck Forge · last updated December 9, 2026_
 
-Deck Forge does not collect, sell or share your data. It has no accounts, no analytics and no server of its own. The developer never receives anything from it.
+Deck Forge never sells or shares your data, and the developer never receives anything from it. It has no accounts, no analytics and no server of its own. This page sets out exactly what the extension reads, stores and sends.
+
+## What it reads
+
+The extension runs only on scryfall.com. There it reads:
+
+- **the cards shown in Scryfall's search results**, to add its add-to-list buttons to them
+- **what you type in Scryfall's search box**, to suggest search syntax as you type. It watches clicks and focus on the page only to tell when you're in a search box.
+
+Both are read inside your browser and used only for those features. Nothing is recorded about which pages you visit.
 
 ## What it stores, and where
 
